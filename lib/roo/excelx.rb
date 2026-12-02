@@ -438,7 +438,7 @@ module Roo
           "#{@tmpdir}/roo_sharedStrings.xml"
         when /styles.xml$/
           "#{@tmpdir}/roo_styles.xml"
-        when /comments([0-9]+).xml$/
+        when %r{(?:\A|/)comments([0-9]+)\.xml\z}
           # FIXME: Most of the time, The order of the comment files are the same
           #       the sheet order, i.e. sheet1.xml's comments are in comments1.xml.
           #       In some situations, this isn't true. The true location of a

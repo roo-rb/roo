@@ -485,6 +485,22 @@ describe Roo::Excelx do
       expect(subject.comment(4, 2)).to eq "Kommentar fuer B4"
       expect(subject.comment(1, 2)).to eq nil
     end
+
+    it "reads cell values and legacy comments when threaded comments are also present" do
+      Dir.mktmpdir do |dir|
+        copy_path = File.join(dir, "comments.xlsx")
+        FileUtils.cp(path, copy_path)
+        Zip::File.open(copy_path) do |zip|
+          zip.get_output_stream("xl/threadedComments/threadedComments1.xml") do |stream|
+            stream.write('<ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"/>')
+          end
+        end
+
+        workbook = described_class.new(copy_path, tmpdir_root: dir)
+        expect(workbook.cell(4, 2)).to eq("B4 (mit Kommentar)")
+        expect(workbook.comment(4, 2)).to eq("Kommentar fuer B4")
+      end
+    end
   end
 
   describe '#comment?' do
