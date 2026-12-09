@@ -199,6 +199,12 @@ xlsx.each_row_streaming do |row|
 end
 ```
 
+When streaming a large workbook, use `xlsx.sheets` for sheet names or
+`xlsx.sheets.size` for the sheet count. Calling `xlsx.info` calculates the
+bounds of every sheet and loads their cells into memory. Calling `cell`, `row`,
+`column`, `first_row`, `last_row`, `first_column`, or `last_column` loads and
+caches the cells of the selected sheet.
+
 By default blank cells will be excluded from the array. To keep them, use the option pad_cells = true. (They will be set to nil in the array)
 ```ruby
 xlsx.each_row_streaming(pad_cells: true) do |row|
