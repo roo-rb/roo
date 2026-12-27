@@ -20,6 +20,7 @@ module Roo
         def create_datetime(_,_);  end
 
         def create_date(base_date, value)
+          value = value.to_f if value.is_a?(::String) && value.match?(/[eE]/)
           base_date + value.to_i
         end
       end
