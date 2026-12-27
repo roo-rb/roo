@@ -423,7 +423,10 @@ module Roo
       @style[sheet][key] = style_name
       case @cell_type[sheet][key]
       when :float
-        value = (table_cell.attributes['value'].to_s.include?(".") || table_cell.children.first.text.include?(".")) ? v.to_f : v.to_i
+        as_float = v.to_s.match?(/[.eE]/) || table_cell.element_children.any? do |child|
+          child.name == "p" && child.text.include?(".")
+        end
+        value = as_float ? v.to_f : v.to_i
         value = 'true' if formula == '=TRUE()'
         value = 'false' if formula == '=FALSE()'
         @cell[sheet][key] = value
@@ -449,6 +452,18 @@ module Roo
       end
     end
 
+    # Follow row containers in document order, but leave tables inside cells alone.
+    def each_table_element(node, &block)
+      node.element_children.each do |child|
+        case child.name
+        when "table-row-group", "table-header-rows", "table-rows"
+          each_table_element(child, &block)
+        else
+          yield child
+        end
+      end
+    end
+
     # read all cells in the selected sheet
     #--
     # the following construct means '4 blanks'
@@ -465,7 +480,7 @@ module Roo
         sheet_found = true
         col         = 1
         row         = 1
-        ws.children.each do |table_element|
+        each_table_element(ws) do |table_element|
           case table_element.name
           when 'table-column'
             @style_defaults[sheet] << table_element.attributes['default-cell-style-name']
@@ -474,7 +489,7 @@ module Roo
               skip_row = attribute(table_element, 'number-rows-repeated').to_s.to_i
               row      = row + skip_row - 1
             end
-            table_element.children.each do |cell|
+            table_element.element_children.each do |cell|
               skip_col   = attribute(cell, 'number-columns-repeated')
               formula    = attribute(cell, 'formula')
               value_type = attribute(cell, 'value-type')
