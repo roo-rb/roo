@@ -15,7 +15,9 @@ module Roo
         def initialize(value, formula, excelx_type, style, link, base_timestamp, coordinate)
           super(value, formula, excelx_type, style, nil, coordinate)
           @format = excelx_type.last
-          @value = link ? Roo::Link.new(link, value) : create_datetime(base_timestamp, value)
+          # Link text is a string, but formatting still needs the underlying date or time.
+          @datetime = create_datetime(base_timestamp, value)
+          @value = link ? Roo::Link.new(link, value.to_s) : @datetime
         end
 
         # Public: Returns formatted value for a datetime. Format's can be an
@@ -42,11 +44,11 @@ module Roo
               parsed_format
             else
               warn 'Unable to parse custom format. Using "YYYY-mm-dd HH:MM:SS" format.'
-              return @value.strftime('%F %T')
+              return @datetime.strftime('%F %T')
             end
           end.join(' ')
 
-          @value.strftime(formatter)
+          @datetime.strftime(formatter)
         end
 
         private
