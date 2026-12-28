@@ -19,6 +19,16 @@ module TestSheets
     end
   end
 
+  def test_rows_and_columns_on_empty_sheets
+    with_each_spreadsheet(name: "emptysheets", format: [:excelx, :openoffice]) do |workbook|
+      sheet = workbook.sheets.first
+      assert_nil workbook.first_row(sheet)
+      assert_nil workbook.first_column(sheet)
+      assert_equal [], workbook.row(1, sheet)
+      assert_equal [], workbook.column(1, sheet)
+    end
+  end
+
   def test_sheetname
     bad_sheet_name = "non existing sheet name"
     with_each_spreadsheet(name: "numbers1") do |oo|
