@@ -133,6 +133,85 @@ class TestRworkbookExcelx < Minitest::Test
     end
   end
 
+  def test_stream_merged_ranges_across_offset
+    xlsx = roo_class.new(File.join(TESTDIR, "merged_ranges.xlsx"), expand_merged_ranges: true)
+
+    rows = xlsx.each_row_streaming(offset: 4, max_rows: 2, pad_cells: true).to_a
+
+    assert_equal 3, rows.size
+    assert_equal ["vertical1", nil, nil, nil, nil, nil, "vertical2"], rows.first.map { |cell| cell&.value }
+    assert_equal [5, 1], rows.first[0].coordinate
+    assert_equal [6, 7], rows[1][6].coordinate
+    assert_nil rows.last[0].value
+    assert_equal "vertical2", rows.last[6].value
+  end
+
+  def test_stream_merged_ranges_without_padding
+    xlsx = roo_class.new(File.join(TESTDIR, "merged_ranges.xlsx"), expand_merged_ranges: true)
+
+    rows = xlsx.each_row_streaming.to_a
+
+    assert_equal %w[vertical1 horizontal horizontal horizontal], rows[3].first(4).map(&:value)
+    assert_equal [1, 3, 4, 5, 6, 7], rows[3].map { |cell| cell.coordinate.column }
+    assert_equal %w[block block block], rows[11].first(3).map(&:value)
+    assert_equal 1, rows[12].size
+  end
+
+  def test_stream_merged_ranges_with_missing_rows_and_cells
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "sparse.xlsx")
+      FileUtils.cp(File.join(TESTDIR, "link.xlsx"), path)
+      Zip::File.open(path) do |zip|
+        zip.get_output_stream("xl/worksheets/sheet1.xml") do |stream|
+          stream.write(<<~XML)
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                       xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <sheetData>
+                <row><c t="inlineStr"><is><t>header</t></is></c></row>
+                <row>
+                  <c t="inlineStr"><is><t/></is></c>
+                  <x:c r="B3" t="inlineStr"><x:is><x:t>Google</x:t></x:is></x:c>
+                  <c r="C3" t="d"><v>2026-01-02T00:00:00</v></c>
+                </row>
+                <row><!-- gap --><c r="C5"><v>5</v></c></row>
+                <row><c r="C8"><v>8</v></c></row>
+              </sheetData>
+              <mergeCells><mergeCell ref="A3:A6"/><x:mergeCell ref="B3:B6"/></mergeCells>
+              <hyperlinks><x:hyperlink ref="B3:B6" r:id="rId1"/></hyperlinks>
+            </worksheet>
+          XML
+        end
+      end
+
+      xlsx = roo_class.new(path, expand_merged_ranges: true)
+      load_xml = Roo::Utils.method(:load_xml)
+      check_path = lambda do |file|
+        refute_includes xlsx.sheet_files, file
+        load_xml.call(file)
+      end
+      rows = Roo::Utils.stub(:load_xml, check_path) do
+        Roo::Utils.stub(:coordinates_in_range, ->(*) { flunk "Expanded the entire link range" }) do
+          xlsx.each_row_streaming(offset: 2).to_a
+        end
+      end
+
+      assert_equal [["Google", 5], [8]], rows.map { |row| row.map(&:value) }
+      assert_equal "http://www.google.com", rows.first.first.value.href
+      assert_equal [5, 2], rows.first.first.coordinate
+      assert_nil xlsx.each_row_streaming(offset: 2, pad_cells: true).first.first
+    end
+  end
+
+  def test_stream_merged_ranges_is_opt_in
+    xlsx = roo_class.new(File.join(TESTDIR, "merged_ranges.xlsx"))
+
+    row = xlsx.each_row_streaming(offset: 4, pad_cells: true).first
+
+    assert_nil row[0].value
+    assert_nil row[6].value
+  end
+
   def test_expand_merged_range_doesnt_insert_nil_values
     options = { expand_merged_ranges: true }
     xlsx = roo_class.new(File.join(TESTDIR, "merged_ranges.xlsx"), options)

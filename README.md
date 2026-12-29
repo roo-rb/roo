@@ -192,6 +192,12 @@ sheet.to_csv(separator: ":") # "," using by default
 
 Stream rows from an Excelx spreadsheet.
 
+With `expand_merged_ranges: true`, streaming also fills in merged cells,
+even when the first row of the range is skipped by `offset`. This option
+requires an extra pass over the worksheet before yielding the first row.
+Roo keeps the range bounds and any hyperlinks in memory, along with the
+source cells for merges that span the current row.
+
 ```ruby
 xlsx = Roo::Excelx.new("./test_data/test_small.xlsx")
 xlsx.each_row_streaming do |row|
