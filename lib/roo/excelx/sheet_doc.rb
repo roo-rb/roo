@@ -147,7 +147,7 @@ module Roo
           value = cell.content
           Excelx::Cell.cell_class(value_type).new(value, formula, style, hyperlink, coordinate)
         when :time, :datetime
-          cell_content = cell.content.to_f
+          cell_content = (iso_8601_serial(cell.content) || cell.content).to_f
           # NOTE: A date will be a whole number. A time will have be > 1. And
           #      in general, a datetime will have decimals. But if the cell is
           #      using a custom format, it's possible to be interpreted incorrectly.
@@ -167,10 +167,27 @@ module Roo
           base_value = cell_type == :date ? base_date : base_timestamp
           Excelx::Cell.cell_class(cell_type).new(cell_content, formula, excelx_type, style, hyperlink, base_value, coordinate)
         when :date
-          Excelx::Cell.cell_class(:date).new(cell.content, formula, excelx_type, style, hyperlink, base_date, coordinate)
+          Excelx::Cell.cell_class(:date).new((iso_8601_serial(cell.content) || cell.content).to_s, formula, excelx_type, style, hyperlink, base_date, coordinate)
         else
           Excelx::Cell.cell_class(:number).new(cell.content, formula, excelx_type, style, hyperlink, coordinate)
         end
+      end
+
+      ISO_8601_VALUE = /\A(?<date>\d{4}-\d{2}-\d{2})(?:[T ](?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?\z/
+      SECONDS_IN_DAY = 86_400.0
+
+      # Cells of type t="d" store an ISO 8601 date or datetime instead of a
+      # serial number. Returns the serial number the cell classes expect, or
+      # nil for any other content.
+      def iso_8601_serial(content)
+        match = ISO_8601_VALUE.match(content.to_s)
+        return unless match
+
+        days = (::Date.iso8601(match[:date]) - base_date).to_i
+        return days if match[:hour].nil?
+
+        seconds = (match[:hour].to_i * 3600) + (match[:minute].to_i * 60) + match[:second].to_i
+        days + (seconds / SECONDS_IN_DAY)
       end
 
       def extract_hyperlinks(relationships)
