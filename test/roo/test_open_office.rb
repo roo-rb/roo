@@ -279,6 +279,77 @@ class TestRooOpenOffice < Minitest::Test
     end
   end
 
+  def test_subtotals_keep_nested_group_rows_in_sheet_order
+    rows = <<~XML
+      <table:table-header-rows>
+        <table:table-row><table:table-cell office:value-type="string"><text:p>Item</text:p></table:table-cell></table:table-row>
+      </table:table-header-rows>
+      <table:table-row-group table:display="false">
+        <table:table-row-group>
+          <table:table-row><table:table-cell office:value-type="string"><text:p>Detail</text:p></table:table-cell></table:table-row>
+        </table:table-row-group>
+        <table:table-rows>
+          <table:table-row><table:table-cell office:value-type="string"><text:p>Subtotal</text:p></table:table-cell></table:table-row>
+        </table:table-rows>
+      </table:table-row-group>
+      <table:table-row><table:table-cell office:value-type="string"><text:p>End</text:p></table:table-cell></table:table-row>
+    XML
+
+    with_ods_rows(rows) do |sheet|
+      assert_equal %w[Item Detail Subtotal End], sheet.column(1)
+      assert_equal "End", sheet.cell(4, 1)
+      assert_equal %Q("Item"\n"Detail"\n"Subtotal"\n"End"\n), sheet.to_csv
+    end
+  end
+
+  def test_numbers_without_display_text
+    rows = <<~XML
+      <table:table-row>
+        <table:table-cell office:value-type="float" office:value="1"/>
+        <table:table-cell office:value-type="float" office:value="2.5"/>
+        <table:table-cell office:value-type="float" office:value="1E-3"/>
+        <table:table-cell office:value-type="float" office:value="4"><text:p>4.00</text:p></table:table-cell>
+      </table:table-row>
+    XML
+
+    with_ods_rows(rows) do |sheet|
+      assert_equal [1, 2.5, 0.001, 4.0], sheet.row(1)
+      assert_instance_of Integer, sheet.cell(1, 1)
+      assert_instance_of Float, sheet.cell(1, 4)
+    end
+  end
+
+  def test_csv_with_literal_booleans
+    rows = <<~XML
+      <table:table-row>
+        <table:table-cell office:value-type="boolean" office:boolean-value="true"/>
+        <table:table-cell office:value-type="boolean" office:boolean-value="false"/>
+      </table:table-row>
+    XML
+
+    with_ods_rows(rows) do |sheet|
+      assert_equal %Q("true","false"\n), sheet.to_csv
+    end
+  end
+
+  def with_ods_rows(rows)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "rows.ods")
+      FileUtils.cp(File.join(TESTDIR, "boolean.ods"), path)
+      Zip::File.open(path) do |zip|
+        doc = Nokogiri::XML(zip.read("content.xml"))
+        table = doc.at_xpath("//table:table")
+        table.xpath("./table:table-row").remove
+        table.add_child(rows)
+        zip.get_output_stream("content.xml") { |stream| stream.write(doc.to_xml) }
+      end
+      sheet = roo_class.new(path)
+      yield sheet
+    ensure
+      sheet&.close
+    end
+  end
+
   def roo_class
     Roo::OpenOffice
   end

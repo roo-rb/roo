@@ -51,9 +51,7 @@ module Roo
         when :string
           %("#{onecell.gsub('"', '""')}") unless onecell.empty?
         when :boolean
-          # TODO: this only works for excelx
-          onecell = self.sheet_for(sheet).cells[[row, col]].formatted_value
-          %("#{onecell.gsub('"', '""').downcase}")
+          %("#{onecell.to_s.gsub('"', '""').downcase}")
         when :float, :percentage
           if onecell == onecell.to_i
             onecell.to_i.to_s
