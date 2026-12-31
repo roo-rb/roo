@@ -590,20 +590,16 @@ class Roo::Base
     end
   end
 
-  def process_zipfile_packed(zip, tmpdir, path = "")
-    if zip.file.file? path
-      # extract and return filename
-      File.open(File.join(tmpdir, path), "wb") do |file|
-        file.write(zip.read(path))
-      end
-      File.join(tmpdir, path)
-    else
-      ret = nil
-      path += "/" unless path.empty?
-      zip.dir.foreach(path) do |filename|
-        ret = process_zipfile_packed(zip, tmpdir, path + filename)
-      end
-      ret
+  def process_zipfile_packed(zip, tmpdir)
+    files = zip.entries.select(&:file?)
+    entry = files.reject { |file| file.name.include?("/") }.last || files.last
+    fail ArgumentError, "no file in archive" unless entry
+
+    # extract and return filename
+    filename = File.join(tmpdir, File.basename(entry.name))
+    File.open(filename, "wb") do |file|
+      file.write(zip.read(entry))
     end
+    filename
   end
 end
