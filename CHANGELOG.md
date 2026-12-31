@@ -1,5 +1,13 @@
 ## Unreleased
 
+## [4.0.1](https://github.com/roo-rb/roo/compare/v4.0.0...v4.0.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* escape values in to_yaml ([cf0df71](https://github.com/roo-rb/roo/commit/cf0df71597c79d80d2f04f22b7a3c979da1d70e4))
+* harden packed zip extraction ([cf0df71](https://github.com/roo-rb/roo/commit/cf0df71597c79d80d2f04f22b7a3c979da1d70e4))
+
 ## [4.0.0](https://github.com/roo-rb/roo/compare/v3.0.0...v4.0.0) (2026-10-22)
 
 
