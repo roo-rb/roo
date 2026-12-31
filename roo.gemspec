@@ -13,8 +13,7 @@ Gem::Specification.new do |spec|
   spec.homepage               = 'https://github.com/roo-rb/roo'
   spec.license                = 'MIT'
 
-  spec.files                  = `git ls-files -z`.split("\x0")
-  spec.files.reject! { |fn| fn.include?('test/files') }
+  spec.files                  = `git ls-files -z lib CHANGELOG.md LICENSE README.md`.split("\x0")
   spec.require_paths          = ['lib']
 
   spec.required_ruby_version  = ">= 3.3.0"
