@@ -49,13 +49,19 @@ module Roo
       end
 
       def row(row_number)
-        first_column.upto(last_column).map do |col|
+        start_column = first_column
+        return [] unless start_column
+
+        start_column.upto(last_column).map do |col|
           cells[[row_number, col]]&.value
         end
       end
 
       def column(col_number)
-        first_row.upto(last_row).map do |row|
+        start_row = first_row
+        return [] unless start_row
+
+        start_row.upto(last_row).map do |row|
           cells[[row, col_number]]&.value
         end
       end

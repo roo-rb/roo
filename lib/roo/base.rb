@@ -145,7 +145,10 @@ class Roo::Base
   # row numbers are 1,2,3,... like in the spreadsheet
   def row(row_number, sheet = default_sheet)
     read_cells(sheet)
-    first_column(sheet).upto(last_column(sheet)).map do |col|
+    start_column = first_column(sheet)
+    return [] unless start_column
+
+    start_column.upto(last_column(sheet)).map do |col|
       cell(row_number, col, sheet)
     end
   end
@@ -157,7 +160,10 @@ class Roo::Base
       column_number = ::Roo::Utils.letter_to_number(column_number)
     end
     read_cells(sheet)
-    first_row(sheet).upto(last_row(sheet)).map do |row|
+    start_row = first_row(sheet)
+    return [] unless start_row
+
+    start_row.upto(last_row(sheet)).map do |row|
       cell(row, column_number, sheet)
     end
   end
