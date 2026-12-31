@@ -9,6 +9,16 @@ class TestRooExcelxCellTime < Minitest::Test
     DateTime.new(1899, 12, 30).to_time.to_i
   end
 
+  def test_hyperlinked_time
+    link = 'https://example.com'
+    cell = roo_time.new(0.5, nil, [:numeric_or_formula, 'h:mm'], 6, link, base_timestamp, nil)
+
+    assert_equal :link, cell.type
+    assert_equal link, cell.value.href
+    assert_equal '0.5', cell.value
+    assert_equal '12:00', cell.formatted_value
+  end
+
   def test_formatted_value
     value = '0.0751' # 6488.64 seconds, or 1:48:08.64
     [

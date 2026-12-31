@@ -1,6 +1,16 @@
 require 'test_helper'
 
 class TestRooExcelxCellDateTime < Minitest::Test
+  def test_hyperlinked_datetime
+    link = 'https://example.com'
+    cell = datetime.new(42029.34375, nil, [:numeric_or_formula, 'm/d/yy h:mm'], 6, link, base_timestamp, nil)
+
+    assert_equal :link, cell.type
+    assert_equal link, cell.value.href
+    assert_equal '42029.34375', cell.value
+    assert_equal '1/25/15 8:15', cell.formatted_value
+  end
+
   def test_cell_value_is_datetime
     cell = datetime.new('30000.323212', nil, ['mm-dd-yy'], nil, nil, base_timestamp, nil)
     assert_kind_of ::DateTime, cell.value

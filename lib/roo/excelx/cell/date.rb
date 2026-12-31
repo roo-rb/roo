@@ -8,18 +8,9 @@ module Roo
 
         attr_reader_with_default default_type: :date
 
-        def initialize(value, formula, excelx_type, style, link, base_date, coordinate)
-          # NOTE: Pass all arguments to the parent class, DateTime.
-          super
-          @format = excelx_type.last
-          @value = link ? Roo::Link.new(link, value) : create_date(base_date, value)
-        end
-
         private
 
-        def create_datetime(_,_);  end
-
-        def create_date(base_date, value)
+        def create_datetime(base_date, value)
           base_date + value.to_i
         end
       end
