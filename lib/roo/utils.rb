@@ -74,9 +74,13 @@ module Roo
       (x2 - (x1 - 1)) * (y2 - (y1 - 1))
     end
 
+    def range_bounds(str)
+      str.split(":", 2).map! { |ref| extract_coordinate(ref) }
+    end
+
     def coordinates_in_range(str)
       return to_enum(:coordinates_in_range, str) unless block_given?
-      coordinates = str.split(":", 2).map! { |s| extract_coordinate s }
+      coordinates = range_bounds(str)
 
       case coordinates.size
       when 1
@@ -100,11 +104,24 @@ module Roo
     end
 
     # Yield each element of a given type ('row', 'c', etc.) to caller
-    def each_element(path, elements)
+    def each_element(path, elements, match_root_namespace: false)
       elements = Array(elements)
-      Nokogiri::XML::Reader(::File.open(path, 'rb'), nil, nil, Nokogiri::XML::ParseOptions::NOBLANKS).each do |node|
-        next unless node.node_type == Nokogiri::XML::Reader::TYPE_ELEMENT && elements.include?(node.name)
-        yield Nokogiri::XML(node.outer_xml).root if block_given?
+      ::File.open(path, "rb") do |file|
+        namespace = nil
+        Nokogiri::XML::Reader(file, nil, nil, Nokogiri::XML::ParseOptions::NOBLANKS).each do |node|
+          next unless node.node_type == Nokogiri::XML::Reader::TYPE_ELEMENT
+
+          if match_root_namespace
+            namespace = node.namespace_uri if node.depth.zero?
+            next unless elements.include?(node.local_name) && node.namespace_uri == namespace
+          else
+            next unless elements.include?(node.name)
+          end
+
+          doc = Nokogiri::XML(node.outer_xml)
+          doc.remove_namespaces! if match_root_namespace
+          yield doc.root if block_given?
+        end
       end
     end
 

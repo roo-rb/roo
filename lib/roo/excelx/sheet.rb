@@ -39,10 +39,12 @@ module Roo
       def each_row(options = {}, &block)
         row_count = 0
         options[:offset] ||= 0
+        ranges = @sheet.streaming_ranges
         @sheet.each_row_streaming do |row|
           break if options[:max_rows] && row_count == options[:max_rows] + options[:offset] + 1
+          ranges&.advance(row)
           if block_given? && !(options[:offset] && row_count < options[:offset])
-            block.call(cells_for_row_element(row, options))
+            block.call(cells_for_row_element(row, options, ranges))
           end
           row_count += 1
         end
@@ -101,11 +103,11 @@ module Roo
       # Take an xml row and return an array of Excelx::Cell objects
       # optionally pad array to header width(assumed 1st row).
       # takes option pad_cells (boolean) defaults false
-      def cells_for_row_element(row_element, options = {})
+      def cells_for_row_element(row_element, options, ranges)
         return [] unless row_element
         cell_col = 0
         cells = []
-        @sheet.each_cell(row_element) do |cell|
+        @sheet.each_cell(row_element, ranges) do |cell|
           cells.concat(pad_cells(cell, cell_col)) if options[:pad_cells]
           cells << cell
           cell_col = cell.coordinate.column

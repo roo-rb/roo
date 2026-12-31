@@ -2,6 +2,7 @@
 
 require 'forwardable'
 require 'roo/excelx/extractor'
+require "roo/excelx/streaming_ranges"
 
 module Roo
   class Excelx
@@ -21,11 +22,15 @@ module Roo
       end
 
       def hyperlinks(relationships)
-        # If you're sure you're not going to need this hyperlinks you can discard it
-        @hyperlinks ||= if @options[:no_hyperlinks] || !relationships.include_type?("hyperlink")
-          {}
+        @hyperlinks ||= if read_hyperlinks?(relationships)
+          doc.xpath("/worksheet/hyperlinks/hyperlink").each_with_object({}) do |hyperlink, links|
+            target = hyperlink_target(hyperlink, relationships)
+            next unless target
+
+            Roo::Utils.coordinates_in_range(hyperlink["ref"].to_s) { |coord| links[coord] = target }
+          end
         else
-          extract_hyperlinks(relationships)
+          {}
         end
       end
 
@@ -36,15 +41,24 @@ module Roo
         @dimensions ||= extract_dimensions
       end
 
+      def streaming_ranges
+        return unless @options[:expand_merged_ranges]
+
+        @range_bounds ||= extract_range_bounds
+        StreamingRanges.new(*@range_bounds, method(:cell_from_xml))
+      end
+
       # Yield each row xml element to caller
       def each_row_streaming(&block)
-        Roo::Utils.each_element(@path, 'row', &block)
+        Roo::Utils.each_element(@path, "row", match_root_namespace: @options[:expand_merged_ranges], &block)
       end
 
       # Yield each cell as Excelx::Cell to caller for given
       # row xml
-      def each_cell(row_xml)
+      def each_cell(row_xml, ranges = nil, &block)
         return [] unless row_xml
+        return ranges.each_cell(row_xml, &block) if ranges
+
         row_xml.children.each do |cell_element|
           coordinate = ::Roo::Utils.extract_coordinate(cell_element["r"])
           hyperlinks = hyperlinks(@relationships)[coordinate]
@@ -54,6 +68,25 @@ module Roo
       end
 
       private
+
+      # Both lists follow the rows in the XML. Read only their bounds so the
+      # first streamed cell (even a skipped merge source) needs no worksheet DOM.
+      def extract_range_bounds
+        merges = {}
+        links = []
+        elements = ["mergeCell"]
+        elements << "hyperlink" if read_hyperlinks?(@relationships)
+        Roo::Utils.each_element(@path, elements, match_root_namespace: true) do |element|
+          start, finish = Roo::Utils.range_bounds(element["ref"])
+          if element.name == "hyperlink"
+            target = hyperlink_target(element, @relationships)
+            links << StreamingRanges::LinkRange.new(start, finish || start, target) if target
+          elsif finish
+            (merges[start.row] ||= {})[start.column] = finish
+          end
+        end
+        [merges, links]
+      end
 
       def cell_value_type(type, format)
         case type
@@ -173,26 +206,24 @@ module Roo
         end
       end
 
-      def extract_hyperlinks(relationships)
-        return {} unless (hyperlinks = doc.xpath('/worksheet/hyperlinks/hyperlink'))
+      def read_hyperlinks?(relationships)
+        !@options[:no_hyperlinks] && relationships.include_type?("hyperlink")
+      end
 
-        hyperlinks.each_with_object({}) do |hyperlink, hash|
-          if relationship = relationships[hyperlink['id']]
-            target_link = relationship['Target']
-            target_link += "##{hyperlink['location']}" if hyperlink['location']
+      def hyperlink_target(hyperlink, relationships)
+        relationship = relationships[hyperlink["id"]]
+        return unless relationship
 
-            Roo::Utils.coordinates_in_range(hyperlink["ref"].to_s) do |coord|
-              hash[coord] = target_link
-            end
-          end
-        end
+        target = relationship["Target"]
+        target += "##{hyperlink["location"]}" if hyperlink["location"]
+        target
       end
 
       def expand_merged_ranges(cells)
         # Extract merged ranges from xml
         merges = {}
         doc.xpath('/worksheet/mergeCells/mergeCell').each do |mergecell_xml|
-          src, dst = mergecell_xml["ref"].split(/:/).map { |ref| ::Roo::Utils.ref_to_key(ref) }
+          src, dst = Roo::Utils.range_bounds(mergecell_xml["ref"])
           next unless cells[src]
           for row in src[0]..dst[0] do
             for col in src[1]..dst[1] do
