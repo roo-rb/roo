@@ -3,7 +3,7 @@ cell_1_1:
   row: 1 
   col: 1 
   celltype: string 
-  value: Mittags: 
+  value: "Mittags:" 
 cell_1_2: 
   row: 1 
   col: 2 
